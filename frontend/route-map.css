@@ -1,0 +1,153 @@
+/* Application map styles. Leaflet's pinned vendor stylesheet stays unchanged. */
+.route-map-block {
+  min-width: 0;
+  max-width: 100%;
+  margin: 1.2rem 0;
+  overflow: hidden;
+}
+.route-map-explanation {
+  font-size: .85rem;
+  color: var(--ink-3);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.route-map-canvas {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: clamp(220px, 40dvh, 360px);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--empty-slot);
+  z-index: 0;
+}
+.route-map-canvas.no-located-places {
+  height: clamp(220px, 30dvh, 280px);
+}
+.route-number-pin {
+  display: grid;
+  place-items: center;
+  background: var(--indigo);
+  color: var(--surface);
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  box-shadow: none;
+  font: 700 14px var(--font-sans);
+}
+.route-map-popup {
+  font-family: var(--font-sans);
+  color: var(--ink);
+  max-width: min(230px, 60vw);
+  overflow-wrap: anywhere;
+}
+.route-map-popup strong {
+  font-family: var(--font-serif);
+}
+.route-map-popup p {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-3);
+}
+.route-map-warning {
+  font-size: .85rem;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-line);
+  padding: 12px 16px;
+  border-radius: 0;
+  color: var(--warn-text);
+  overflow-wrap: anywhere;
+}
+.route-map-links {
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.route-map-links li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+}
+.route-map-links li > span:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+}
+.route-map-links strong, .route-map-links small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.route-map-links strong {
+  font-family: var(--font-serif);
+}
+.route-map-links small {
+  color: var(--ink-3);
+  margin-top: 4px;
+}
+.route-map-links a {
+  color: var(--indigo);
+  white-space: nowrap;
+  font-size: .85rem;
+  flex-shrink: 0;
+}
+.route-map-stop {
+  min-width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface-muted);
+  color: var(--ink-2);
+  font-size: .8rem;
+  font-weight: 700;
+}
+.route-map-canvas .leaflet-control-attribution {
+  font: 400 10px var(--font-sans);
+  color: var(--ink-3);
+  background: var(--surface);
+}
+.route-map-canvas .leaflet-control-attribution a {
+  color: var(--indigo);
+}
+.route-map-canvas .leaflet-control-zoom,
+.route-map-canvas .leaflet-popup-content-wrapper,
+.route-map-canvas .leaflet-popup-tip,
+.route-map-canvas .leaflet-tooltip {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.route-map-canvas .leaflet-control-zoom a {
+  color: var(--indigo);
+  background: var(--surface);
+  border-radius: 2px;
+}
+.route-map-canvas .leaflet-popup-close-button {
+  color: var(--ink-3);
+}
+.route-map-canvas path.leaflet-interactive {
+  stroke: var(--indigo);
+}
+@media (max-width: 600px) {
+  .route-map-canvas {
+    height: clamp(220px, 40dvh, 360px);
+  }
+  .route-map-canvas.no-located-places {
+    height: clamp(220px, 30dvh, 280px);
+  }
+  .route-map-links li {
+    gap: 8px;
+  }
+  .route-map-links a {
+    font-size: .75rem;
+  }
+}

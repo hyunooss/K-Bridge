@@ -1,0 +1,87 @@
+/* Mount inside a positioned traveller shell with isolation: isolate. */
+.background-hunmin {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  contain: paint;
+}
+
+.background-hunmin *,
+.background-hunmin *::before,
+.background-hunmin *::after {
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.background-hunmin__page {
+  position: absolute;
+  top: 80px;
+  left: 50%;
+  width: 744px;
+  max-width: 92%;
+  height: 960px;
+  overflow: hidden;
+  transform: translateX(-50%);
+  border: 1px solid var(--ornament-text);
+  color: var(--ornament-text);
+  background-image: repeating-linear-gradient(
+    to left,
+    var(--ornament-rule) 0,
+    var(--ornament-rule) 1px,
+    transparent 1px,
+    transparent 62px
+  );
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 62px;
+  letter-spacing: .35em;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+}
+
+.background-hunmin__ornament {
+  position: absolute;
+  display: block;
+  color: var(--ornament-ink);
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: .085;
+}
+
+.background-hunmin__cloud {
+  top: 30px;
+  left: -36px;
+  width: clamp(210px, 31vw, 420px);
+  height: auto;
+}
+
+.background-hunmin__lotus {
+  bottom: 60px;
+  left: -48px;
+  width: clamp(190px, 24vw, 310px);
+  height: auto;
+  transform: rotate(-12deg);
+}
+
+.background-hunmin__knot {
+  right: -24px;
+  bottom: 12px;
+  width: clamp(130px, 18vw, 220px);
+  height: auto;
+  transform: rotate(9deg);
+}
+
+@media (max-width: 600px) {
+  .background-hunmin__cloud { left: -65px; }
+  .background-hunmin__lotus { left: -70px; bottom: 80px; }
+  .background-hunmin__knot { right: -42px; }
+}
