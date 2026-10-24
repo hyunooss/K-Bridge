@@ -14,6 +14,8 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, ConfigDict
 from .config import CATEGORIES, CATEGORY_IDS, feature, llm_enabled
 from .catalog import matching_place_ids
+from .privacy import mask_user_text
+from .grounding import evidence_reply
 from . import store
 
 WORDS = {
@@ -107,7 +109,9 @@ def record_usage(message, metrics):
 
 def korean_query(text, language, metrics=None):
     # Whisper transcribes the ORIGINAL language. This step translates its transcript.
-    if re.search('[가-힣]', text) and not re.search(r'[A-Za-z]{5,}', text):
+    text = mask_user_text(text)
+    language_text=re.sub(r'\[(?:EMAIL|PHONE|IDENTITY_NUMBER|SENSITIVE_NUMBER|PAYMENT_NUMBER|CREDENTIAL)\]', '', text)
+    if re.search('[가-힣]', language_text) and not re.search(r'[A-Za-z]{5,}', language_text):
         return text
     if not llm_enabled():
         return text
@@ -116,7 +120,7 @@ def korean_query(text, language, metrics=None):
         HumanMessage(content=text),
     ])
     record_usage(result, metrics)
-    translated = text_content(result)
+    translated = mask_user_text(text_content(result))
     if not translated:
         raise RuntimeError('Translation returned no text.')
     return translated
@@ -559,7 +563,7 @@ def historical_notice(records, language):
 
 
 def _answer(request,catalog,token,metrics):
-    original=request.prompt.strip();lang=question_language(original,getattr(request,'input_language',None))
+    original=mask_user_text(request.prompt.strip());lang=question_language(original,getattr(request,'input_language',None))
     broad_theme=open_theme_request(original)
     profile=dict(request.profile) if feature('profiles') else {}
     profile['travel_notes']=effective_travel_notes(original,profile)
@@ -638,8 +642,7 @@ def _answer(request,catalog,token,metrics):
         return result
     recs=[]
     for r,score,count,avg in selected:
-        desc=r['description'] if lang=='ko' else r.get('description_en') or r['description']
-        recs.append({**r,'description':desc,'reason':'등록된 자료와 선택 조건에 따른 후보입니다.' if lang=='ko' else 'A candidate based on registered sources and your selected conditions.','review_count':count,'review_average':avg})
+        recs.append({**r,'reason':'등록된 자료와 선택 조건에 따른 후보입니다.' if lang=='ko' else 'A candidate based on registered sources and your selected conditions.','review_count':count,'review_average':avg})
     if llm_enabled():
         context=[{k:r.get(k) for k in ['id','name','name_en','category','kind','description','address','price_krw','event_start','event_end','tags','supporting_sources']} for r,_,_,_ in selected]
         for record in context:
@@ -648,7 +651,7 @@ def _answer(request,catalog,token,metrics):
             if strict_budget and documented_budget_menu(record): record['documented_budget_menu']=documented_budget_menu(record)
         start=time.perf_counter()
         traveler={'travel_notes':profile.get('travel_notes',[])}
-        traveler['companion']=companion
+        traveler['companion']=companion if companion in {'parents','family','friends','couple','solo','group','other'} else 'other'
         traveler['date']=day.isoformat()
         traveler['budget_per_place_krw']=budget
         traveler['budget_is_explicit_requirement']=strict_budget
@@ -678,15 +681,13 @@ def _answer(request,catalog,token,metrics):
         recs=[r for r in recs if r['id'] in ids]
         if not recs or (not broad_theme and any(not any(r['category']==cat for r in recs) for cat in cats)) or missing_activities(recs,query,cats):
             return fallback('no_evidence',lang,cats,query,original)
-        result_text=parsed.answer.strip();spoken=parsed.spoken_answer.strip()
-        if not result_text or not spoken:
+        if not parsed.answer.strip() or not parsed.spoken_answer.strip():
             raise RuntimeError('Empty grounded answer.')
-        for record in recs:
-            if record['id'] in parsed.reasons:
-                record['reason']=parsed.reasons[record['id']][:500]
-    else:
-        result_text=('등록 자료에서 찾은 후보예요: ' if lang=='ko' else 'Candidates from registered sources: ')+', '.join(r['name'] if lang=='ko' else r['name_en'] or r['name'] for r in recs)+'.'
-        spoken=result_text
+    # Schema-valid prose is not necessarily grounded. Preserve each registered
+    # statement's scope instead of exposing the model's unchecked paraphrases.
+    result_text,spoken,evidence=evidence_reply(recs,lang)
+    for record in recs:
+        if lang!='ko': record['description']=record.get('description_en') or record['description']
     location,near=location_constraint(query)
     proximity_notice=''
     if near:
@@ -711,12 +712,14 @@ def _answer(request,catalog,token,metrics):
     if area_notice:
         spoken_caveat=('여러 구역을 묶은 자료는 방문할 구역의 시설을 따로 확인해 주세요.' if lang=='ko' else 'For multi-area records, check the facilities in the specific area you plan to visit.')
         spoken=spoken[:max(0,899-len(spoken_caveat))].rstrip()+' '+spoken_caveat
-    return dict(proximity_notice=proximity_notice,travel_notes_notice=travel_notes_notice,budget_notice=budget_notice,historical_notice=dated_notice,scope_notice=area_notice,travel_notes=profile.get('travel_notes',[]),status='ok',answer=result_text,response=result_text,spoken_answer=spoken[:900],search_query_ko=query,language=lang,in_scope=True,needs_review=bool(travel_notes_notice or dated_notice or area_notice),handoff=False,logged=False,sources=sources,recommendations=recs,suggested_categories=[],official_links=[],retrieval_mode='hybrid-faiss' if llm_enabled() else 'offline-keyword-test')
+    return dict(proximity_notice=proximity_notice,travel_notes_notice=travel_notes_notice,budget_notice=budget_notice,historical_notice=dated_notice,scope_notice=area_notice,travel_notes=profile.get('travel_notes',[]),status='ok',answer=result_text,response=result_text,spoken_answer=spoken[:900],search_query_ko=query,language=lang,in_scope=True,needs_review=bool(travel_notes_notice or dated_notice or area_notice),handoff=False,logged=False,sources=sources,recommendations=recs,suggested_categories=[],official_links=[],evidence_mode='registered_extracts',evidence=evidence,retrieval_mode='hybrid-faiss' if llm_enabled() else 'offline-keyword-test')
 
 
 def answer(request,catalog,token=''):
     metrics={'stages_ms': {'translation':0,'retrieval':0,'generation':0},
              'llm_tokens': {'input_tokens':0,'output_tokens':0,'total_tokens':0,'reported':False},
+             'llm_model':os.getenv('LLM_MODEL','gpt-4o-mini'),
+             'embedding_model':os.getenv('EMBEDDING_MODEL','text-embedding-3-small'),
              'embedding_tokens':None}
     start=time.perf_counter()
     result=_answer(request,catalog,token,metrics)

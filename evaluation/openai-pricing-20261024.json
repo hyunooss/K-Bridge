@@ -1,0 +1,24 @@
+{
+  "checked_at": "2026-10-24",
+  "currency": "USD",
+  "basis": "Public standard API list prices; excludes tax, discounts, credits, retries without reported usage, local computing and storage.",
+  "models": {
+    "gpt-4o-mini": {
+      "unit": "million_tokens",
+      "input": 0.15,
+      "cached_input": 0.075,
+      "output": 0.60,
+      "source": "https://developers.openai.com/api/docs/models/gpt-4o-mini"
+    },
+    "text-embedding-3-small": {
+      "unit": "million_tokens",
+      "input": 0.02,
+      "source": "https://developers.openai.com/api/docs/models/text-embedding-3-small"
+    },
+    "tts-1": {
+      "unit": "million_characters",
+      "input": 15.0,
+      "source": "https://developers.openai.com/api/docs/models/tts-1"
+    }
+  }
+}

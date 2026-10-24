@@ -17,6 +17,7 @@ from langchain_community.vectorstores import FAISS
 from langchain_openai import OpenAIEmbeddings
 from .config import DATA_DIR, CATEGORY_IDS, llm_enabled
 from .security import public_url
+from .privacy import mask_user_text
 
 
 def reviewed_license(value):
@@ -279,6 +280,7 @@ class Catalog:
             return {'version':self.version,'count':len(self.records)}
 
     def search(self,query,categories,source='all',top_k=6,eligible_ids=None):
+        query=mask_user_text(query)
         with self.lock:
             allowed={r['id']:r for r in self.records if r['category'] in categories and (source=='all' or r['source']==source) and (eligible_ids is None or r['id'] in eligible_ids)}
             scores={}
