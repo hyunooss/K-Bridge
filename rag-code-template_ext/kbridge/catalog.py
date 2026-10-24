@@ -19,6 +19,60 @@ from .config import DATA_DIR, CATEGORY_IDS, llm_enabled
 from .security import public_url
 
 
+def reviewed_license(value):
+    value = value.strip()
+    if len(value) < 3 or value.lower() in {'unverified', 'unknown', 'pending', 'not verified', '미확인', '확인 필요'}:
+        raise ValueError('A reviewed reuse condition is required.')
+    return value
+
+
+def retrieval_terms(query):
+    """Small Korean particle normalization, not an inference of new query facts."""
+    terms = set(re.findall(r'[가-힣A-Za-z0-9]{2,}', query.lower()))
+    for term in list(terms):
+        stem = re.sub(r'(?:으로|에서|에게|까지|부터|처럼|보다|와|과|을|를|은|는|이|가|에|도)$', '', term)
+        if len(stem) >= 2:
+            terms.add(stem)
+    return terms - {'어떤', '있는', '있나요', '주세요', '추천', '추천해', '한국', 'korean', 'please', 'recommend', 'the', 'can', 'what', 'where'}
+
+
+def matching_place_ids(query, records):
+    compact = re.sub(r'\s+', '', query).lower()
+    return {r['id'] for r in records for name in (r['name'], r.get('name_en', ''))
+            if len(name.strip()) >= 3 and re.sub(r'\s+', '', name).lower() in compact}
+
+
+def same_place(left, right):
+    """A shared article alone does not identify a place; keep storage untouched."""
+    def name(record):
+        value = re.sub(r'\s*(?:등록\s*테스트|복사본|registration\s+test|test\s+copy)\s*$', '', record['name'], flags=re.I)
+        return re.sub(r'\W+', '', value).lower()
+    if (left.get('kind', 'place') != 'place' or right.get('kind', 'place') != 'place'
+            or left['category'] != right['category'] or left['source_url'] != right['source_url']
+            or not name(left) or name(left) != name(right)):
+        return False
+    addresses = [re.sub(r'\s+', '', r.get('address', '')).lower() for r in (left, right)]
+    coordinates = [(r.get('latitude'), r.get('longitude')) for r in (left, right)]
+    return bool(addresses[0] and addresses[0] == addresses[1]) or (
+        all(value is not None for point in coordinates for value in point) and coordinates[0] == coordinates[1])
+
+
+def unique_place_candidates(ranked):
+    def completeness(record):
+        return (bool(record.get('latitude') is not None and record.get('longitude') is not None),
+                len(record.get('supporting_sources', [])), bool(record.get('description_en')), len(record['description']))
+    result = []
+    for record, score in ranked:
+        duplicate = next((index for index, (other, _) in enumerate(result) if same_place(record, other)), None)
+        if duplicate is None:
+            result.append((record, score))
+        else:
+            previous, previous_score = result[duplicate]
+            chosen = max((previous, record), key=completeness)
+            result[duplicate] = (chosen, max(previous_score, score))
+    return sorted(result, key=lambda item: item[1], reverse=True)
+
+
 class SupportingSource(BaseModel):
     """Administrator-reviewed evidence supplementing a place's original source."""
     model_config = ConfigDict(extra='forbid')
@@ -41,8 +95,7 @@ class SupportingSource(BaseModel):
             except ValueError: address=None
             if address and not address.is_global:
                 raise ValueError('A public supporting source URL is required.')
-        if len(self.license.strip()) < 3 or self.license.strip().lower() in {'unverified', 'unknown', 'pending', 'not verified', '미확인', '확인 필요'}:
-            raise ValueError('Supporting sources require reviewed reuse conditions.')
+        self.license = reviewed_license(self.license)
         if not self.title.strip() or not self.summary.strip():
             raise ValueError('Supporting source title and summary are required.')
         return self
@@ -93,6 +146,7 @@ class Record(BaseModel):
 
     @model_validator(mode='after')
     def validate_record(self):
+        self.license = reviewed_license(self.license)
         if self.category not in CATEGORY_IDS or self.source not in {'web','pdf'}:
             raise ValueError('Unknown category/source.')
         if self.kind not in {'place','reference'}:
@@ -234,13 +288,17 @@ class Catalog:
                     ident=doc.metadata['id']
                     if ident in allowed:
                         scores[ident]=max(scores.get(ident,0),1/(1+float(distance)))
-            terms=set(re.findall(r'[가-힣A-Za-z0-9]{2,}',query.lower()))
+            terms=retrieval_terms(query)
+            exact_places=matching_place_ids(query, allowed.values())
             for ident,r in allowed.items():
                 body=' '.join([r['name'],r.get('name_en',''),r['description'],' '.join(r.get('tags',[])),supporting_text(r)]).lower()
                 lexical=sum(1 for t in terms if t in body)
+                title=' '.join([r['name'],r.get('name_en','')]).lower()
+                title_matches=sum(1 for t in terms if t in title)
                 # Category intent already gives a valid candidate universe; lexical evidence ranks it.
-                scores[ident]=scores.get(ident,0)+lexical*.15
+                scores[ident]=scores.get(ident,0)+lexical*.15+title_matches*.25+(1 if ident in exact_places else 0)
             ranked = [(allowed[i], s) for i, s in sorted(scores.items(), key=lambda kv: kv[1], reverse=True)]
+            ranked = unique_place_candidates(ranked)
             # Reserve category coverage BEFORE trimming. Otherwise many food chunks can
             # crowd every park out of the shortlist for a food + nature request.
             selected = []

@@ -160,6 +160,8 @@ class ThemeSourcesTests(unittest.TestCase):
         self.assertEqual(set(model.call_args.kwargs['allowed_ids']),{'one','two'})
         self.assertIn(supporting()['summary'],prompt)
         self.assertIn('an interest-based extension',prompt)
+        self.assertIn('a short separate sentence naming each place',prompt)
+        self.assertIn('unless every named record explicitly supports that same feature',prompt)
         self.assertEqual({s['url'] for s in result['sources']},
                          {'https://www.seoul.go.kr/places/one',supporting()['url']})
 
