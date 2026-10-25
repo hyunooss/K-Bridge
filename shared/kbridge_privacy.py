@@ -7,7 +7,9 @@ an assertion that all personal information (e.g. names) can be detected.
 import re
 
 
-_EMAIL = re.compile(r"(?<![\w.+-])[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}(?![\w-])", re.I)
+# Contact/credential values use ASCII identifiers. Unicode \w would also treat
+# Korean particles as part of the identifier, missing e.g. "a@example.com으로".
+_EMAIL = re.compile(r"(?<![A-Z0-9._%+-])[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}(?![A-Z0-9_-])", re.I)
 _PHONE = re.compile(
     r"(?<!\d)(?:(?:\+82[ .-]?(?:0)?(?:1[016789]|2|[3-6]\d|70)[ .-]?\d{3,4}[ .-]?\d{4})"
     r"|(?:0(?:1[016789]|2|[3-6]\d|70)[ .-]?\d{3,4}[ .-]?\d{4})"
@@ -22,8 +24,8 @@ _LABELED_ID = re.compile(
     r"credit\s*card(?:\s*number)?|social\s*security(?:\s*number)?)"
     r"(?P<gap>\s*(?:은|는|이|가|is)?\s*[:=#]?\s*)"
     r"(?P<value>[A-Z]\d[A-Z\d]{4,11}|\d[\d -]{4,24}\d)(?![A-Z\d])", re.I)
-_CARD = re.compile(r"(?<![\w])(?:\d[ -]?){12,18}\d(?![\w])")
-_CREDENTIAL = re.compile(r"(?<![\w])(?:sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{16,}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)(?![\w])")
+_CARD = re.compile(r"(?<![A-Za-z0-9_])(?:\d[ -]?){12,18}\d(?![A-Za-z0-9_])")
+_CREDENTIAL = re.compile(r"(?<![A-Za-z0-9_])(?:sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{16,}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)(?![A-Za-z0-9_])")
 
 
 def _card_replacement(match):
