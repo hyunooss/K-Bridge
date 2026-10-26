@@ -55,11 +55,13 @@ def evidence_reply(records, language):
                          'text': text, 'page': record.get('page')})
         if translated:
             for part in source_qualifications(record):
-                rows.append(f'Source qualification (reviewed translation): “{part["text_en"]}”')
+                detail = part.get('kind') == 'detail'
+                part_label = 'Additional source detail' if detail else 'Source qualification'
+                rows.append(f'{part_label} (reviewed translation): “{part["text_en"]}”')
                 evidence.append({'record_id': record['id'], 'source_url': record['source_url'],
-                                 'field': 'description.qualification', 'text': part['text_en'],
+                                 'field': 'description.detail' if detail else 'description.qualification', 'text': part['text_en'],
                                  'source_text': part['source_text'], 'page': record.get('page'),
-                                 'translation_method': 'reviewed_static_source_qualification',
+                                 'translation_method': 'reviewed_static_source_detail' if detail else 'reviewed_static_source_qualification',
                                  'source_description_sha256': _QUALIFICATIONS[record['id']]['source_description_sha256']})
         # Keep each work/article's qualification with its own complete summary.
         # An English record is already a reviewed translation; do not append a
