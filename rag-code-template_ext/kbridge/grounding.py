@@ -5,6 +5,28 @@ free-form answer/reason is not a factual source: source-local excerpts below
 are the final text. English uses the reviewed English record when present.
 This does not verify an administrator's source itself or its current validity.
 """
+import hashlib
+import json
+from pathlib import Path
+
+
+_QUALIFICATIONS = {
+    item['record_id']: item
+    for item in json.loads(Path(__file__).with_name('source_qualifications_en.json').read_text())['items']
+}
+
+
+def source_qualifications(record):
+    """Reviewed translations apply only to the exact source they were checked against."""
+    item = _QUALIFICATIONS.get(record['id'])
+    if not item or record.get('source_url') != item['source_url']:
+        return []
+    source = record.get('description', '')
+    if hashlib.sha256(source.encode()).hexdigest() != item['source_description_sha256']:
+        return []
+    return [part for part in item['qualifications'] if part['source_text'] in source]
+
+
 def _quote(text):
     return ' '.join(str(text or '').split()).strip()
 
@@ -31,6 +53,14 @@ def evidence_reply(records, language):
         evidence.append({'record_id': record['id'], 'source_url': record['source_url'],
                          'field': 'description_en' if translated else 'description',
                          'text': text, 'page': record.get('page')})
+        if translated:
+            for part in source_qualifications(record):
+                rows.append(f'Source qualification (reviewed translation): “{part["text_en"]}”')
+                evidence.append({'record_id': record['id'], 'source_url': record['source_url'],
+                                 'field': 'description.qualification', 'text': part['text_en'],
+                                 'source_text': part['source_text'], 'page': record.get('page'),
+                                 'translation_method': 'reviewed_static_source_qualification',
+                                 'source_description_sha256': _QUALIFICATIONS[record['id']]['source_description_sha256']})
         # Keep each work/article's qualification with its own complete summary.
         # An English record is already a reviewed translation; do not append a
         # new, unreviewed model translation or pretend Korean prose is English.

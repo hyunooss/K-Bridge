@@ -7,7 +7,8 @@ import math
 import os
 import time
 from urllib.parse import urlparse
-import httpx
+from pathlib import Path
+import sys
 from fastapi import HTTPException, Request
 from .config import feature
 
@@ -15,44 +16,22 @@ def _decode(value):
     return base64.urlsafe_b64decode(value + '=' * (-len(value) % 4))
 
 
-def _check_java_session(token, claims):
-    """Never cache this check: logout/revocation must affect every service."""
-    unavailable = 'Login verification is temporarily unavailable. Please try again.'
-    base = os.getenv('JAVA_BASE_URL', 'http://127.0.0.1:8081').strip().rstrip('/')
-    try:
-        parsed = urlparse(base)
-        if parsed.scheme not in {'http', 'https'} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
-            raise ValueError()
-        response = httpx.get(base + '/api/auth/check',
-            headers={'Authorization': 'Bearer ' + token},
-            timeout=httpx.Timeout(2.0, connect=1.0), follow_redirects=False, trust_env=False)
-    except (httpx.HTTPError, ValueError):
-        raise HTTPException(503, unavailable) from None
-    if response.status_code == 401:
-        raise HTTPException(401, 'session_expired_or_revoked')
-    if response.status_code == 403:
-        raise HTTPException(403, 'session_access_forbidden')
-    if response.status_code != 200:
-        raise HTTPException(503, unavailable)
-    try:
-        result = response.json()
-        user = result.get('user') if isinstance(result, dict) else None
-        if not isinstance(user, dict) or result.get('ok') is not True:
-            raise ValueError()
-        ident = user.get('id')
-        if isinstance(ident, bool) or not isinstance(ident, (int, str)) or not str(ident).isdigit():
-            raise ValueError()
-        if not isinstance(user.get('username'), str) or not user['username'] or user.get('role') not in {'user', 'admin'}:
-            raise ValueError()
-    except (ValueError, TypeError):
-        raise HTTPException(503, unavailable) from None
-    if str(ident) != claims['sub'] or user['username'] != claims['username']:
-        raise HTTPException(401, 'session_identity_mismatch')
-    if user['role'] != claims['role']:
-        # The session is still valid, but the DB role changed after JWT issuance.
-        # The client can refresh once instead of treating this as a logout.
-        raise HTTPException(403, 'session_role_changed_refresh_required')
+try:
+    from shared.kbridge_auth_transport import SessionVerifier, SessionCheckError
+except ModuleNotFoundError:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from shared.kbridge_auth_transport import SessionVerifier, SessionCheckError
 
+
+auth_transport = SessionVerifier()
+
+
+def _check_java_session(token, claims):
+    """Every locally valid JWT still requires Java's current session decision."""
+    try:
+        auth_transport.check(token, claims, os.getenv('JAVA_BASE_URL', 'http://127.0.0.1:8081'))
+    except SessionCheckError as error:
+        raise HTTPException(error.status_code, error.detail) from None
 
 def verify_token(token):
     secret = os.getenv('JWT_SECRET', '')

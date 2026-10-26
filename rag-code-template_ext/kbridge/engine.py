@@ -269,9 +269,16 @@ def constraints(query, request):
         raise ValueError('Invalid budget.')
     today = seoul_today()
     day = request.travel_date or profile.get('travel_date') or today
-    iso_date = re.search(r'20\d\d-\d\d-\d\d', query)
+    # Translation may spell an ISO date out in Korean. Preserve the user's
+    # original exact date, and accept an explicitly supplied Korean year too.
+    original = getattr(request, 'prompt', '')
+    iso_date = re.search(r'20\d\d-\d\d-\d\d', original) or re.search(r'20\d\d-\d\d-\d\d', query)
+    korean_date = (re.search(r'(20\d\d)\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일', original)
+                   or re.search(r'(20\d\d)\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일', query))
     if iso_date:
         day = iso_date[0]
+    elif korean_date:
+        day = date(*map(int, korean_date.groups()))
     elif re.search(r'(모레|day after tomorrow)', query, re.I):
         day = today + timedelta(days=2)
     elif re.search(r'(내일|tomorrow)', query, re.I):
@@ -576,7 +583,9 @@ def _answer(request,catalog,token,metrics):
     metrics['stages_ms']['translation']=round((time.perf_counter()-start)*1000,2)
     status,cats=classify(query+' '+original,request.category,profile)
     if status == 'out_of_scope' and re.search(r'관련|관계|소개|relat|connection|tell me about', query+' '+original, re.I):
-        named = matching_place_ids(destination_intent_text(query), catalog.records)
+        # A translated proper name may differ from both registered names.
+        # Match the unchanged user wording as well as its Korean translation.
+        named = matching_place_ids(destination_intent_text(query+' '+original), catalog.records)
         cats = list(dict.fromkeys(r['category'] for r in catalog.records if r['id'] in named))
         if cats:
             status = 'search'
