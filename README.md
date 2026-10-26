@@ -6,6 +6,27 @@
 
 팀이 개발한 모듈과 테스트를 선별해 공개합니다. 수업에서 제공된 코드와 이를 확장한 서버 진입점, 수업 자료, 제출물, 운영용 데이터는 제외했습니다. 이 저장소만으로 전체 웹 서비스를 구동할 수는 없습니다. 원본의 커밋 순서와 작성 정보는 유지했으며, 공개 대상이 없는 커밋에는 파일 변경이 없습니다.
 
+## 구현 살펴보기
+
+| 기능 | 구현 내용 |
+| --- | --- |
+| [추천 엔진](rag-code-template_ext/kbridge/engine.py) | 질문 의도와 카테고리를 판별하고 예산, 동행 유형, 이동 조건을 반영해 후보를 좁힙니다. |
+| [답변 근거](rag-code-template_ext/kbridge/grounding.py) | 등록 자료에서 출처별 설명을 가져와 답변과 근거 목록을 만듭니다. 원본 자료에 종속된 번역 목록은 빈 목록으로 대체했습니다. |
+| [지도](frontend/route-map.js)와 [도장첩](frontend/stamp-book.js) | 좌표가 없는 장소에서 경로를 끊고, 방문 기록에 따라 도장 수와 달성 상태를 계산합니다. |
+| [사용자 정보 저장](workplace/app/src/main/java/workplace) | 코스, 방문 기록, 세션을 관리합니다. 비공개 인증 서버와 연결되는 Java 모듈입니다. |
+| [개인정보 처리](shared/kbridge_privacy.py) | 외부 요청에 포함될 수 있는 연락처와 인증 정보 일부를 가립니다. |
+
+## 로컬 테스트
+
+저장소 루트에서 Node.js 20 이상과 Python 3.12로 아래 명령을 실행할 수 있습니다. 이 세 테스트 파일에는 별도 API 키나 서버가 필요하지 않습니다.
+
+```sh
+node --test tests/route-map.test.cjs tests/stamp-book.test.cjs
+python -X utf8 -m unittest discover -s tools -p "test_estimate_operating_cost.py"
+```
+
+비용 계산 테스트에는 2026년 10월 24일 기준 단가 예시가 들어 있습니다. 다른 Python 테스트는 별도의 RAG 개발 환경이 필요합니다.
+
 ## 팀 역할
 
 | 담당 | 역할 |
